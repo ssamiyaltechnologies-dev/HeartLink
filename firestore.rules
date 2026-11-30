@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// HeartLink Firestore rules — Milestone 1.
+// Deny by default; only users/{uid} and profiles/{uid} are reachable, and only by their owner.
+// Field limits mirror ProfileRequirements.kt — change both together.
+// Likes, matches, chats, reports and subscriptions stay denied until their features (and the
+// Cloud Functions that create them) are built.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Midnight UTC, 18 years before today (UTC). Profiles store dateOfBirth as UTC midnight.
+    // On 29 Feb the target date may not exist; the rule then errors and denies for that day.
+    function eighteenYearsAgo() {
+      return timestamp.date(request.time.year() - 18, request.time.month(), request.time.day());
+    }
+
+    function genders() {
+      return ['WOMAN', 'MAN', 'NON_BINARY'];
+    }
+
+    function intents() {
+      return ['MARRIAGE', 'LIFE_PARTNER', 'LONG_TERM', 'LONG_TERM_OPEN'];
+    }
+
+    function validPreferences(p) {
+      return p is map
+        && p.keys().hasOnly(['minAge', 'maxAge', 'maxDistanceKm', 'interestedIn'])
+        && p.keys().hasAll(['minAge', 'maxAge', 'maxDistanceKm', 'interestedIn'])
+        && p.minAge is int && p.maxAge is int
+        && p.minAge >= 18 && p.maxAge <= 80 && p.minAge <= p.maxAge
+        && p.maxDistanceKm is int && p.maxDistanceKm >= 1 && p.maxDistanceKm <= 500
+        && p.interestedIn is list
+        && p.interestedIn.size() >= 1
+        && p.interestedIn.hasOnly(genders());
+    }
+
+    function validProfile(d) {
+      return d.displayName is string && d.displayName.size() >= 2 && d.displayName.size() <= 40
+        && d.dateOfBirth is timestamp && d.dateOfBirth <= eighteenYearsAgo()
+        && d.gender is string && d.gender in genders()
+        && d.bio is string && d.bio.size() >= 20 && d.bio.size() <= 500
+        && d.interests is list && d.interests.size() >= 3 && d.interests.size() <= 10
+        && d.intent is string && d.intent in intents()
+        && validPreferences(d.preferences);
+    }
+
+    // Private account metadata.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && incoming().keys().hasOnly(['uid', 'createdAt', 'termsVersion'])
+        && incoming().keys().hasAll(['uid', 'createdAt', 'termsVersion'])
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().termsVersion is int;
+      allow update: if isOwner(uid)
+        && incoming().diff(resource.data).affectedKeys().hasOnly(['updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false; // Account deletion runs server-side (Milestone 5).
+    }
+
+    // The owner's own dating profile. Other daters will see a filtered public projection
+    // produced by trusted backend code, never this document directly.
+    match /profiles/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && incoming().keys().hasOnly(['uid', 'createdAt', 'updatedAt', 'displayName', 'dateOfBirth',
+                                      'gender', 'bio', 'interests', 'intent', 'preferences'])
+        && incoming().keys().hasAll(['uid', 'createdAt', 'updatedAt', 'displayName', 'dateOfBirth',
+                                     'gender', 'bio', 'interests', 'intent', 'preferences'])
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && validProfile(incoming());
+      // uid, createdAt, dateOfBirth and photoUrls (set by the moderation pipeline) are immutable here.
+      allow update: if isOwner(uid)
+        && incoming().diff(resource.data).affectedKeys()
+             .hasOnly(['updatedAt', 'displayName', 'gender', 'bio', 'interests', 'intent', 'preferences'])
+        && incoming().updatedAt == request.time
+        && validProfile(incoming());
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

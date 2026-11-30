@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Plum window background avoids a white flash before Compose draws. -->
+    <style name="Theme.HeartLink" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/heartlink_plum</item>
+    </style>
+</resources>
