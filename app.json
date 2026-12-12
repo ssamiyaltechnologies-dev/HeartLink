@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Chemistry",
+    "slug": "chemistry",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F3EC",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.chemistry.dating"
+    },
+    "android": {
+      "package": "app.chemistry.dating",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#E87968",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#F7F3EC"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Chemistry uses your photos so you can add them to your profile.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}
